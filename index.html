@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Pulse Tap - Reflex Challenge</title>
+  <script src="https://jsdelivr.net"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, sans-serif; user-select: none; -webkit-tap-highlight-color: transparent; }
+    body { background: #0f172a; color: #f8fafc; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100vh; overflow: hidden; }
+    .container { width: 100%; max-width: 420px; padding: 20px; text-align: center; }
+    h1 { font-size: 2.2rem; font-weight: 800; background: linear-gradient(90deg, #38bdf8, #818cf8); -webkit-background-clip: text; -webkit-text-fill-color: transparent; margin-bottom: 5px; }
+    .subtitle { color: #94a3b8; font-size: 0.9rem; margin-bottom: 20px; }
+    
+    /* Stats Bar */
+    .stats { display: flex; justify-content: space-between; background: #1e293b; padding: 12px 20px; border-radius: 14px; margin-bottom: 20px; border: 1px solid #334155; }
+    .stat-box span { display: block; font-size: 0.75rem; color: #94a3b8; text-transform: uppercase; }
+    .stat-box strong { font-size: 1.5rem; color: #38bdf8; }
+    #timer { color: #f43f5e; }
+
+    /* Game Arena */
+    .arena { position: relative; width: 100%; height: 340px; background: #1e293b; border-radius: 20px; border: 2px solid #334155; overflow: hidden; margin-bottom: 20px; box-shadow: 0 10px 25px rgba(0,0,0,0.4); }
+    .target { position: absolute; width: 64px; height: 64px; border-radius: 50%; background: radial-gradient(circle at 30% 30%, #38bdf8, #0284c7); box-shadow: 0 0 20px #38bdf8; cursor: pointer; transform: scale(0); transition: transform 0.1s ease-out; display: flex; align-items: center; justify-content: center; font-weight: bold; color: white; }
+    .target.active { transform: scale(1); }
+    .target.bonus { background: radial-gradient(circle at 30% 30%, #fbbf24, #d97706); box-shadow: 0 0 25px #fbbf24; }
+    .target.bomb { background: radial-gradient(circle at 30% 30%, #f43f5e, #be123c); box-shadow: 0 0 20px #f43f5e; }
+
+    /* Overlays */
+    .overlay { position: absolute; inset: 0; background: rgba(15, 23, 42, 0.92); display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 20px; z-index: 10; }
+    .hidden { display: none !important; }
+    .btn { background: linear-gradient(90deg, #0284c7, #4f46e5); color: white; border: none; padding: 14px 32px; font-size: 1.1rem; font-weight: 700; border-radius: 12px; cursor: pointer; width: 100%; max-width: 240px; margin-top: 10px; box-shadow: 0 4px 15px rgba(2, 132, 199, 0.4); }
+    .btn:active { transform: scale(0.97); }
+    input { background: #0f172a; border: 1px solid #475569; color: white; padding: 12px; border-radius: 10px; width: 100%; max-width: 240px; text-align: center; font-size: 1rem; margin: 10px 0; outline: none; }
+    input:focus { border-color: #38bdf8; }
+
+    /* Leaderboard */
+    .leaderboard { background: #1e293b; border-radius: 16px; padding: 15px; border: 1px solid #334155; text-align: left; }
+    .leaderboard h3 { font-size: 0.95rem; color: #cbd5e1; margin-bottom: 10px; display: flex; justify-content: space-between; }
+    .lb-list { list-style: none; max-height: 150px; overflow-y: auto; }
+    .lb-item { display: flex; justify-content: space-between; padding: 6px 10px; border-radius: 8px; font-size: 0.9rem; border-bottom: 1px solid #0f172a; }
+    .lb-item:nth-child(1) { color: #fbbf24; font-weight: bold; }
+    .lb-item:nth-child(2) { color: #e2e8f0; font-weight: bold; }
+    .lb-item:nth-child(3) { color: #d97706; font-weight: bold; }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <h1>PULSE TAP</h1>
+  <p class="subtitle">Tap Blue (+1) • Gold (+3) • Avoid Red (-5)</p>
+
+  <div class="stats">
+    <div class="stat-box"><span>Score</span><strong id="score">0</strong></div>
+    <div class="stat-box"><span>Best</span><strong id="best">0</strong></div>
+    <div class="stat-box"><span>Time</span><strong id="timer">30s</strong></div>
+  </div>
+
+  <div class="arena" id="arena">
+    <!-- Start Screen -->
+    <div class="overlay" id="startScreen">
+      <h2 style="margin-bottom: 10px;">Ready to Test Your Speed?</h2>
+      <p style="color:#94a3b8; font-size:0.85rem; margin-bottom:15px;">You have 30 seconds to hit as many targets as possible!</p>
+      <button class="btn" onclick="startGame()">PLAY NOW</button>
+    </div>
+
+    <!-- Game Over Screen -->
+    <div class="overlay hidden" id="gameOverScreen">
+      <h2 style="color:#f43f5e;">TIME'S UP!</h2>
+      <p style="font-size:1.2rem; margin: 8px 0;">Final Score: <strong id="finalScore" style="color:#38bdf8;">0</strong></p>
+      <input type="text" id="playerName" placeholder="Enter your name" maxlength="15" />
+      <button class="btn" id="saveBtn" onclick="submitScore()">SAVE TO LEADERBOARD</button>
+      <button class="btn" style="background:#334155; box-shadow:none;" onclick="startGame()">PLAY AGAIN</button>
+    </div>
+  </div>
+
+  <!-- Global Leaderboard -->
+  <div class="leaderboard">
+    <h3><span>🏆 TOP 10 GLOBAL</span><span style="font-size:0.75rem; color:#38bdf8;">LIVE</span></h3>
+    <ul class="lb-list" id="lbList">
+      <li class="lb-item" style="justify-content:center; color:#64748b;">Loading scores...</li>
+    </ul>
+  </div>
+</div>
+
+<script>
+  // Supabase Configuration
+  const SUPABASE_URL = 'https://qsfygortbqfixifhnjey.supabase.co';
+  const SUPABASE_KEY = 'sb_publishable_ahNBhKA88XMp94EA36sryA_6vuhHXQc';
+  const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+  let score = 0;
+  let best = localStorage.getItem('pulse_best') || 0;
+  let timeLeft = 30;
+  let gameInterval, spawnTimeout;
+  let isPlaying = false;
+
+  document.getElementById('best').innerText = best;
+
+  // Sound Synthesizer (No external audio files needed)
+  const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  function playTone(freq, type = 'sine', duration = 0.1) {
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+    gain.gain.setValueAtTime(0.15, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start();
+    osc.stop(audioCtx.currentTime + duration);
+  }
+
+  function startGame() {
+    score = 0;
+    timeLeft = 30;
+    isPlaying = true;
+    document.getElementById('score').innerText = score;
+    document.getElementById('timer').innerText = timeLeft + 's';
+    document.getElementById('startScreen').classList.add('hidden');
+    document.getElementById('gameOverScreen').classList.add('hidden');
+    document.getElementById('saveBtn').disabled = false;
+    document.getElementById('saveBtn').innerText = 'SAVE TO LEADERBOARD';
+
+    clearTargets();
+    spawnTarget();
+
+    clearInterval(gameInterval);
+    gameInterval = setInterval(() => {
+      timeLeft--;
+      document.getElementById('timer').innerText = timeLeft + 's';
+      if (timeLeft <= 0) endGame();
+    }, 1000);
+  }
+
+  function clearTargets() {
+    document.querySelectorAll('.target').forEach(t => t.remove());
+  }
+
+  function spawnTarget() {
+    if (!isPlaying) return;
+    clearTargets();
+
+    const arena = document.getElementById('arena');
+    const target = document.createElement('div');
+    target.className = 'target';
+
+    const rand = Math.random();
+    let type = 'normal';
+    if (rand > 0.82) { type = 'bonus'; target.classList.add('bonus'); target.innerText = '+3'; }
+    else if (rand < 0.18) { type = 'bomb'; target.classList.add('bomb'); target.innerText = '💣'; }
+
+    const maxX = arena.clientWidth - 74;
+    const maxY = arena.clientHeight - 74;
+    target.style.left = Math.max(10, Math.floor(Math.random() * maxX)) + 'px';
+    target.style.top = Math.max(10, Math.floor(Math.random() * maxY)) + 'px';
+
+    target.onpointerdown = (e) => {
+      e.preventDefault();
+      if (!isPlaying) return;
+      if (type === 'normal') { score += 1; playTone(520, 'sine', 0.08); }
+      else if (type === 'bonus') { score += 3; playTone(780, 'triangle', 0.12); }
+      else if (type === 'bomb') { score = Math.max(0, score - 5); playTone(150, 'sawtooth', 0.25); }
+      
+      document.getElementById('score').innerText = score;
+      clearTimeout(spawnTimeout);
+      spawnTarget();
+    };
+
+    arena.appendChild(target);
+    requestAnimationFrame(() => target.classList.add('active'));
+
+    // Speed increases as score goes up
+    const speed = Math.max(550, 1200 - (score * 15));
+    spawnTimeout = setTimeout(() => {
+      if (isPlaying) spawnTarget();
+    }, speed);
+  }
+
+  function endGame() {
+    isPlaying = false;
+    clearInterval(gameInterval);
+    clearTimeout(spawnTimeout);
+    clearTargets();
+
+    if (score > best) {
+      best = score;
+      localStorage.setItem('pulse_best', best);
+      document.getElementById('best').innerText = best;
+    }
+
+    document.getElementById('finalScore').innerText = score;
+    document.getElementById('gameOverScreen').classList.remove('hidden');
+    
+    const savedName = localStorage.getItem('pulse_name');
+    if (savedName) document.getElementById('playerName').value = savedName;
+  }
+
+  async function submitScore() {
+    const nameInput = document.getElementById('playerName').value.trim();
+    if (nameInput.length < 2 || score <= 0) {
+      alert('Please enter a valid name (min 2 chars) and score > 0!');
+      return;
+    }
+
+    const btn = document.getElementById('saveBtn');
+    btn.disabled = true;
+    btn.innerText = 'SAVING...';
+    localStorage.setItem('pulse_name', nameInput);
